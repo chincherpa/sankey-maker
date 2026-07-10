@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sankey Maker — Geldfluss</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="vendor/echarts.min.js" defer></script>
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <div class="app">
+
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 5 C 8 5, 8 10, 14 10 L 22 10 L 22 13 L 14 13 C 8 13, 8 8, 2 8 Z" />
+          <path d="M2 11 C 8 11, 8 11.5, 14 11.5 L 22 11.5 L 22 11.6 L 14 11.6 C 8 11.6, 8 14, 2 14 Z" opacity="0.75"/>
+          <path d="M2 17 C 8 17, 8 14, 14 14 L 22 14 L 22 16 L 14 16 C 8 16, 8 20, 2 20 Z" opacity="0.55"/>
+        </svg>
+        <div>
+          <h1>Sankey Maker</h1>
+          <p class="subtitle">Geldfluss aus CSV / XLSX / XLSM visualisieren</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="file-chip" class="file-chip" hidden></span>
+        <button id="btn-demo" class="btn btn-ghost" type="button">Beispieldaten</button>
+        <button id="btn-open" class="btn btn-primary" type="button">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 1.5a.75.75 0 0 1 .75.75v6.19l2.22-2.22a.75.75 0 1 1 1.06 1.06l-3.5 3.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 0 1 1.06-1.06l2.22 2.22V2.25A.75.75 0 0 1 8 1.5ZM2.75 12a.75.75 0 0 1 .75.75v.5h9v-.5a.75.75 0 0 1 1.5 0v.75c0 .69-.56 1.25-1.25 1.25H3.25C2.56 14.75 2 14.19 2 13.5v-.75a.75.75 0 0 1 .75-.75Z"/></svg>
+          Datei öffnen
+        </button>
+        <input id="file-input" type="file" accept=".csv,.txt" hidden />
+      </div>
+    </header>
+
+    <div id="banner" class="banner" hidden>
+      <span id="banner-icon" class="banner-icon" aria-hidden="true"></span>
+      <div id="banner-text" class="banner-text"></div>
+      <button id="banner-close" class="banner-close" type="button" aria-label="Schließen">✕</button>
+    </div>
+
+    <main id="content" hidden>
+
+      <section class="stat-row" aria-label="Summen">
+        <div class="stat-tile">
+          <span class="stat-label">Eingänge</span>
+          <span class="stat-value stat-in" id="stat-in">–</span>
+          <span class="stat-sub" id="stat-in-sub"></span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-label">Ausgänge</span>
+          <span class="stat-value stat-out" id="stat-out">–</span>
+          <span class="stat-sub" id="stat-out-sub"></span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-label">Saldo</span>
+          <span class="stat-value" id="stat-saldo">–</span>
+          <span class="stat-sub" id="stat-saldo-sub"></span>
+        </div>
+      </section>
+
+      <section class="card chart-card" aria-label="Sankey-Diagramm">
+        <div id="chart"></div>
+        <p id="chart-empty" class="chart-empty" hidden>Keine Buchungen im aktuellen Filter.</p>
+      </section>
+
+      <section class="card table-card" aria-label="Buchungen">
+        <div class="filter-row">
+          <div class="search-wrap">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>
+            <input id="filter-search" type="search" placeholder="Suchen…" autocomplete="off" />
+          </div>
+          <div class="segmented" role="group" aria-label="Typ filtern">
+            <button type="button" data-typ="alle" class="seg-btn active">Alle</button>
+            <button type="button" data-typ="Eingang" class="seg-btn">Eingänge</button>
+            <button type="button" data-typ="Ausgang" class="seg-btn">Ausgänge</button>
+          </div>
+          <div class="dropdown" id="cat-dropdown">
+            <button type="button" id="cat-btn" class="btn btn-ghost" aria-haspopup="true" aria-expanded="false">
+              Kategorien <span id="cat-count" class="count-badge" hidden></span>
+              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06z"/></svg>
+            </button>
+            <div id="cat-panel" class="dropdown-panel" hidden></div>
+          </div>
+          <button id="btn-reset" class="btn btn-ghost" type="button" hidden>Filter zurücksetzen</button>
+          <span id="row-count" class="row-count"></span>
+        </div>
+        <div class="table-scroll">
+          <table id="data-table">
+            <thead>
+              <tr>
+                <th data-key="datum" class="sortable">Datum <span class="sort-arrow"></span></th>
+                <th data-key="beschreibung" class="sortable">Beschreibung <span class="sort-arrow"></span></th>
+                <th data-key="kategorie" class="sortable">Kategorie <span class="sort-arrow"></span></th>
+                <th data-key="typ" class="sortable">Typ <span class="sort-arrow"></span></th>
+                <th data-key="betrag" class="sortable num">Betrag <span class="sort-arrow"></span></th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+
+    <section id="empty-state" class="empty-state">
+      <svg class="empty-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2 5 C 8 5, 8 10, 14 10 L 22 10 L 22 13 L 14 13 C 8 13, 8 8, 2 8 Z" />
+        <path d="M2 11 C 8 11, 8 11.5, 14 11.5 L 22 11.5 L 22 11.6 L 14 11.6 C 8 11.6, 8 14, 2 14 Z" opacity="0.75"/>
+        <path d="M2 17 C 8 17, 8 14, 14 14 L 22 14 L 22 16 L 14 16 C 8 16, 8 20, 2 20 Z" opacity="0.55"/>
+      </svg>
+      <h2>Datei hierher ziehen oder öffnen</h2>
+      <p>
+        Unterstützt werden <strong>CSV</strong>, <strong>XLSX</strong> und <strong>XLSM</strong> mit einer Kopfzeile aus
+        <code>Beschreibung</code>, <code>Kategorie</code>, <code>Betrag</code> — optional <code>Typ</code> (Eingang/Ausgang) und <code>Datum</code>.
+        Ohne Typ-Spalte gelten negative Beträge als Ausgang.
+      </p>
+      <div class="empty-actions">
+        <button id="btn-open-2" class="btn btn-primary" type="button">Datei öffnen</button>
+        <button id="btn-demo-2" class="btn btn-ghost" type="button">Beispieldaten laden</button>
+      </div>
+    </section>
+
+    <div id="drop-overlay" class="drop-overlay" hidden>
+      <div class="drop-box">Datei fallen lassen zum Öffnen</div>
+    </div>
+
+  </div>
+</body>
+</html>
